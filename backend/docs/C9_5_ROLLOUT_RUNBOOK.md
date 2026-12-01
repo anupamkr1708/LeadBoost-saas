@@ -262,4 +262,12 @@ SELECT version_num FROM alembic_version;   -- the table is absent before adoptio
 ## Appendix B - what could not be verified from the repositories
 Everything marked `[UNKNOWN]`; the hosted Mailer's applied-migration set; whether the PR-4 operator endpoints are deployed (the C13 runbook says
 `/system/metrics/worker` is "PR 4, not yet deployed or observed anywhere"); the mirror failure reason; each platform's auto-deploy setting;
-Railway's SMTP policy; Supabase backup retention; the production dump's schema shape and PostgreSQL version.
+Railway's SMTP policy; Supabase backup retention; the schema shape and PostgreSQL version of production **now** (for the 7 September dump they are recorded in `evidence/ROLLOUT_REHEARSAL_RESULTS.md`: PostgreSQL 17.6, older than the Alembic baseline).
+
+## Appendix C - operating the release afterwards (added in V6B; nothing here changes the order or the gates)
+
+* **Alerts:** [C9_5_ALERTS.md](C9_5_ALERTS.md) is the one table for both services. Rollout step 3 (Mailer is up) is also the moment to run its
+  "validate after the rollout" section: the checker needs the PR-4 code and migration 010, which section 6.3's `--status` tells you.
+* **Held drafts never expire** and the Mailer's dispatch endpoint cannot show them; the age query is in that page.
+* **Before real volume:** the Mailer's sending-domain checklist, bounce memo and opt-out trace (linked from the Mailer's `docs/README.md`),
+  and [DATA_RETENTION.md](DATA_RETENTION.md). The opt-out trace lists two gaps (G1, G2) that the owner should read before volume grows.
