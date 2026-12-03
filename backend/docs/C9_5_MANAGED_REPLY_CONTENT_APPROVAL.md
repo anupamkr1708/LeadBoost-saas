@@ -1,6 +1,6 @@
 # C9.5 — Managed replies: approval of the exact content
 
-**Recorded:** 1 November 2026. **Bases:** LeadBoost `ba462eaf18c0d24a84435272d1a6e4c88bf9aecc`, Mailer
+**Recorded:** 1 November 2026; **refreshed 30 November 2026 (V6B)** — see "Current state" below. **Bases of the original record:** LeadBoost `ba462eaf18c0d24a84435272d1a6e4c88bf9aecc`, Mailer
 `a0f9454a74e1395e14d4deb510844db743559846` (both verified against the remotes before any edit).
 
 The invariant this feature exists to uphold:
@@ -10,6 +10,26 @@ The invariant this feature exists to uphold:
 
 The six sections below are kept apart on purpose, so that a reader can see exactly which claims rest on which kind of
 evidence. In particular, **nothing here claims a real Gmail or company-inbox delivery** (section 6).
+
+---
+
+## Current state (refreshed 30 November 2026)
+
+* **Merged:** the feature is on `main` in both repositories — Mailer PR #28 and LeadBoost PR #18 — followed by hardening
+  (Mailer PR #30: reply-draft routes accept idempotency keys containing `/`, the worker's idle loop sleeps in one-second
+  slices; LeadBoost PR #22: the draft read ends its database transaction before calling the Mailer, the Docker base image is
+  pinned by digest, Playwright is pinned) and the rollout-rehearsal tooling and runbooks (PRs #31 and #23). The cross-service
+  CI job builds the Mailer at the pinned merge commit `ec8dd1a81017f341181dbb564ffa9e6b31f69902` (PR #30).
+* **The numbers in section 4 are the pre-merge record and are historical.** They are kept because they show what was
+  verified at that time. The current baselines, re-measured after the merges, are recorded as dated evidence in
+  [evidence/C9_5_TEST_BASELINES_V6B.md](evidence/C9_5_TEST_BASELINES_V6B.md).
+* **Not deployed or hosted-verified.** What is and is not known about a rollout is in
+  [C9_5_ROLLOUT_RUNBOOK.md](C9_5_ROLLOUT_RUNBOOK.md), with the rehearsal results in
+  [evidence/ROLLOUT_REHEARSAL_RESULTS.md](evidence/ROLLOUT_REHEARSAL_RESULTS.md). The hosted smoke test
+  ([C9_5_SMOKE_TEST.md](C9_5_SMOKE_TEST.md)) has not been run; its blank record is
+  [evidence/C9_5_HOSTED_ACCEPTANCE_TEMPLATE.md](evidence/C9_5_HOSTED_ACCEPTANCE_TEMPLATE.md).
+* **Operating it:** [alerts](C9_5_ALERTS.md), [restore drill](C9_5_RESTORE_DRILL.md) and [data retention](DATA_RETENTION.md).
+  The Mailer-side pages (sending-domain checklist, bounce memo, opt-out trace) are linked from the Mailer's `docs/README.md`.
 
 ---
 
@@ -86,7 +106,9 @@ Next.js 14 / TanStack Query 5, no new runtime dependency and no new state librar
   retried for the same inbound message** (reply identity is tenant + inbound reference; re-creating returns the same
   cancelled action and starting a draft is refused). The sender shown for a new reply is the card's selected verified sender.
 
-## 4. Synthetic CI verification (deterministic, offline, no live LLM, no real provider)
+## 4. Synthetic CI verification (deterministic, offline, no live LLM, no real provider) — historical, pre-merge numbers
+
+> The counts below were measured on the pre-merge V2 patch series and are **not** the current baselines (see "Current state").
 
 Everything below was run from **fresh clones of the two bases with the V2 patch series applied** (`git am`; trees identical to the
 source branches), in **fresh virtualenvs** built from each `requirements.txt`, and the frontend under a real **Node v20.20.2** (CI's
@@ -188,6 +210,16 @@ cancel asks the Mailer first and cancels only on proof that nothing was or can b
 is answered `409 legacy_reply_requires_reconciliation`, which LeadBoost never turns into a local cancel). Cancelling is
 terminal for that inbound message in v1.
 
+## What happens when the approved draft is no longer the held draft (stale approval)
+
+LeadBoost never trusts the digest the browser sends. At **approve** time it re-reads the Mailer's current draft and refuses
+with `reply_draft_stale` (HTTP 409) when the draft's digest differs from the one the user reviewed; the composer re-reads the
+draft and shows the current one. After approval, if the held draft's digest no longer matches the stored approved digest,
+the composer shows the state **"Draft changed since approval"**: it explains that nothing was sent, labels the visible text
+as the current held draft (not the approved one), and offers **no** Approve, Send or retry — only **Cancel**. At **release**
+the Mailer re-verifies the approved digest again, and once more immediately before SMTP; a mismatch fails the dispatch before
+any send. There is deliberately no edit, regenerate or re-approve in v1 (see Known limitations).
+
 ## Rollout
 
 The first release blocks while any unresolved legacy managed reply exists; it does not migrate old approvals. Exact procedure
@@ -208,11 +240,13 @@ and the guarded SQL: Mailer `migrations/README.md`, "Legacy managed replies". In
 
 ## Known limitations
 
+(Section references are to the original record; the status of a rollout is in "Current state".)
+
 * A cancelled or failed reply is terminal for that inbound message; no retry/regenerate/edit (needs versioned re-approval).
   This is **not implemented**.
 * Held drafts never expire; there is no stale-draft sweep. **Not implemented.**
 * **No browser-level test exists** (no Playwright/Cypress); the composer is covered by jsdom component tests only.
-* **No real-mailbox test has been run** (section 6).
+* **Hosted acceptance is pending.** A manual run with a dummy company and two of the owner's own mailboxes was done locally; it is operator-reported and **not recorded as evidence**. No run against the deployed system has been made (section 6; blank record: `evidence/C9_5_HOSTED_ACCEPTANCE_TEMPLATE.md`). *(This replaces "No real-mailbox test has been run".)*
 * The digest covers text, not generated headers or MIME encoding.
 * `mailing_agent_reference` is now populated when generation starts (it was previously set only on submission). It is the
   Mailer's opaque public reference, already browser-visible after submission, and is not present on the new draft endpoint.

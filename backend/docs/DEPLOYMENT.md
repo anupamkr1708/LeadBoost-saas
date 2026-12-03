@@ -230,6 +230,14 @@ Useful commands while working on a migration:
 
 ### Existing-database adoption -- read this before ever running `alembic stamp`
 
+> **Note added in V6B (a pointer only: the procedure below is unchanged).** Which revision to stamp after a successful
+> verification is not consistent across the repository. This section says `alembic stamp eaa40e596fcc` and then
+> `alembic upgrade head`; `scripts/verify_baseline_schema.py` compares the database with the **current models (head)** and prints
+> `alembic stamp head`; the repository's own test stamps head. A rehearsal on a restored copy of the 7 September production dump also
+> found that dump **older than the baseline** (verifier exit 1, 19 problems). Which sequence is right for production is **undecided:
+> it is decision D4 in [C9_5_ROLLOUT_RUNBOOK.md](C9_5_ROLLOUT_RUNBOOK.md)** (results in
+> [evidence/ROLLOUT_REHEARSAL_RESULTS.md](evidence/ROLLOUT_REHEARSAL_RESULTS.md)). Until D4 is decided, do not stamp production.
+
 `alembic stamp <revision>` records "this database is already at
 `<revision>`" **without running any DDL at all**. That's exactly what you
 want when adopting a database that a prior process (`create_all()`, or
