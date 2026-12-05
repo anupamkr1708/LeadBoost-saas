@@ -35,9 +35,9 @@ def _db(tmp_path, populate=True, name="ops.db"):
     return path
 
 
-def _collect(url, min_n=20, hours=24.0, stuck=300):
+def _collect(url, min_n=20, hours=24.0, stuck=300, max_rows=200000):
     eng, _ = ops.open_readonly_engine(url)
-    args = type("A", (), {"min_n": min_n, "max_rows": 200000, "stuck_after_s": stuck})()
+    args = type("A", (), {"min_n": min_n, "max_rows": max_rows, "stuck_after_s": stuck})()
     with ops.begin_readonly(eng) as conn:
         res = ops.collect(conn, fx.FIXED_NOW, fx.FIXED_NOW - ops.timedelta(hours=hours), fx.FIXED_NOW, args)
     return {m["id"]: m for m in res}
@@ -156,3 +156,39 @@ def test_postgres_known_answers_and_read_only():
         with admin.connect() as c:
             c.execute(text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
         admin.dispose()
+
+
+def test_postgres_uses_the_validated_target(monkeypatch):
+    for key in ("PGHOSTADDR", "PGSERVICE"):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv("PGHOST", "db.example.invalid")
+    with pytest.raises(ValueError, match="non-loopback"):
+        ops.open_readonly_engine("postgresql:///metrics")
+    with pytest.raises(ValueError, match="only once"):
+        ops.open_readonly_engine("postgresql://127.0.0.1/metrics?host=db.example.invalid")
+    # Inspect the arguments sent to SQLAlchemy; no connection is opened.
+    monkeypatch.setattr(ops, "create_engine", lambda url, connect_args: connect_args)
+    args, info = ops.open_readonly_engine("postgresql:///metrics", allow_remote=True)
+    assert args["host"] == "db.example.invalid" and "REMOTE" in info["target"]
+    args, info = ops.open_readonly_engine("postgresql:///metrics?host=/var/run/postgresql")
+    assert args["host"] == "/var/run/postgresql" and info["target"] == "local"
+    args, info = ops.open_readonly_engine("postgresql://127.0.0.1/metrics")
+    assert args["host"] == "127.0.0.1" and info["target"] == "local"
+
+
+@pytest.mark.parametrize("key", ["PGHOSTADDR", "PGSERVICE"])
+def test_postgres_refuses_indirect_routing(monkeypatch, key):
+    monkeypatch.setenv(key, "fixture")
+    with pytest.raises(ValueError, match="unsupported"):
+        ops.open_readonly_engine("postgresql://127.0.0.1/metrics")
+
+
+@pytest.mark.parametrize("cap", [22, 23, 24])
+def test_submitted_action_latency_row_cap(tmp_path, cap):
+    metric = _collect(f"sqlite:///{_db(tmp_path)}", max_rows=cap)["action_latency_approved_to_submitted"]
+    assert metric["truncated_at_max_rows"] is (cap < 23)
+    if cap < 23:
+        assert metric["reported"] is False and "--max-rows" in metric["reason"]
+        assert "p50" not in metric and "p95" not in metric
+    else:
+        assert (metric["n"], metric["p50"], metric["p95"]) == (22, 11, 21)

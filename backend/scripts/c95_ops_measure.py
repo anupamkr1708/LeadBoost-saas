@@ -118,11 +118,20 @@ def open_readonly_engine(url: str, allow_remote: bool = False, statement_timeout
         return eng, {"dialect": "sqlite", "target": "local file", "read_only": "mode=ro + PRAGMA query_only"}
     if backend != "postgresql":
         raise ValueError(f"unsupported database backend {backend!r} (sqlite and postgresql only)")
-    local = u.host in LOCAL_HOSTS or (u.host or "").startswith("/")
+    # libpq can route through a host address or a service file independently of the URL host.
+    if {"hostaddr", "service", "dbname"} & u.query.keys() or os.getenv("PGHOSTADDR") or os.getenv("PGSERVICE"):
+        raise ValueError("use a single PostgreSQL host; hostaddr, service and dbname overrides are unsupported")
+    query_host = u.query.get("host")
+    if query_host is not None and u.host:
+        raise ValueError("specify the PostgreSQL host only once")
+    host = u.host or query_host or os.getenv("PGHOST") or "127.0.0.1"
+    if not isinstance(host, str) or "," in host:
+        raise ValueError("specify a single PostgreSQL host")
+    local = host in LOCAL_HOSTS or host.startswith("/")
     if not local and not allow_remote:
         raise ValueError("refusing a non-loopback PostgreSQL host without --allow-remote")
-    u = u.set(drivername="postgresql+psycopg2")
-    eng = create_engine(u, connect_args={"options": f"-c default_transaction_read_only=on -c statement_timeout={statement_timeout_ms}"})
+    u = u.difference_update_query(["host"]).set(drivername="postgresql+psycopg2")
+    eng = create_engine(u, connect_args={"host": host, "options": f"-c default_transaction_read_only=on -c statement_timeout={statement_timeout_ms}"})
     return eng, {"dialect": "postgresql", "target": "local" if local else "REMOTE (--allow-remote)",
                  "read_only": "default_transaction_read_only=on + SET TRANSACTION READ ONLY + statement_timeout"}
 
@@ -190,6 +199,8 @@ def run_cli(service: str, collect, argv: Optional[Sequence[str]]) -> int:
         print(f"ERROR: set {a.db_url_env} to the database URL (read-only user recommended).", file=sys.stderr)
         return 2
     try:
+        if a.max_rows < 1:
+            raise ValueError("--max-rows must be positive")
         since, until, now = resolve_window(a.since, a.until, a.window_hours, a.now)
         engine, dbinfo = open_readonly_engine(url, allow_remote=a.allow_remote)
     except ValueError as exc:
@@ -323,14 +334,19 @@ def collect(conn: Connection, now: datetime, since: datetime, until: datetime, a
         created_n=sum(oc.values()), counts=ocounts,
         dispatch_failed_share_of_resolved=share(ocounts["dispatch_failed"], resolved, "resolved actions")))
     arow = conn.execute(select(actions.c.submitted_at, actions.c.approved_at).where(and_(
-        in_win_a, actions.c.state == "submitted")).limit(a.max_rows)).all()
-    ex2: Dict[str, int] = {}
-    vals = [d for d in (seconds_between(r[0], r[1], ex2) for r in arow) if d is not None]
+        in_win_a, actions.c.state == "submitted")).limit(a.max_rows + 1)).all()
+    truncated = len(arow) > a.max_rows
+    if truncated:
+        latency = {"reported": False, "reason": "submitted action cohort exceeds --max-rows; percentiles withheld"}
+    else:
+        ex2: Dict[str, int] = {}
+        vals = [d for d in (seconds_between(r[0], r[1], ex2) for r in arow) if d is not None]
+        latency = summarize_durations(vals, a.min_n, ex2)
     out.append(metric("action_latency_approved_to_submitted", "latency", {
         "population": "submitted actions created in the window", **window, "timestamp_origin": "approved_at",
         "terminal_state": "submitted; end = submitted_at (Mailer accepted)", "unit": "seconds",
         "note": "excludes the human wait before approval; submitted_at is the LAST successful hand-off"},
-        **summarize_durations(vals, a.min_n, ex2)))
+        truncated_at_max_rows=truncated, **latency))
     att = dict(conn.execute(select(actions.c.dispatch_attempts, func.count()).where(and_(
         in_win_a, actions.c.state.in_(("submitted", "dispatch_failed")))).group_by(actions.c.dispatch_attempts)).all())
     buckets = {"0": 0, "1": 0, "2": 0, "3_or_more": 0, "null": 0}

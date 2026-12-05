@@ -19,6 +19,14 @@ refused without `--allow-remote`; `default_transaction_read_only=on`, `statement
 (SQLite: `mode=ro` + `PRAGMA query_only`); no free-text column is selected (tests check a canary); `--stuck-after-s`
 (default 300) sets the `dispatching` threshold.
 
+Submitted-action latency reads one extra row to detect an oversized cohort. When the cohort exceeds
+`--max-rows`, the report sets `truncated_at_max_rows` and withholds P50/P95. Narrow the window or
+increase the cap to measure the full cohort. A cohort exactly at the cap remains eligible.
+
+PostgreSQL uses a single validated host from the URL or PGHOST, defaulting to 127.0.0.1.
+Specify a Unix socket directory explicitly. Conflicting hosts, host lists, service and hostaddr
+overrides are refused.
+
 ## Definitions
 
 Gauges are as of `now`. Rates and latencies use the creation cohort (`created_at` in `[since, until)`); in-flight rows are
