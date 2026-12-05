@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[3]
 DOCS = [
     "README.md", "CHANGELOG.md",
     "backend/docs/KNOWN_LIMITATIONS.md", "backend/docs/RELEASE_HYGIENE.md",
-    "backend/docs/WEBSITE_IDENTITY_BENCHMARK.md", "backend/discovery_eval/README.md",
+    "backend/docs/WEBSITE_IDENTITY_BENCHMARK.md", "backend/docs/OPS_MEASUREMENTS.md", "backend/discovery_eval/README.md",
 ]
 LINK = re.compile(r"(?<!\!)\[[^\]]*\]\(([^)\s]+)\)")
 
