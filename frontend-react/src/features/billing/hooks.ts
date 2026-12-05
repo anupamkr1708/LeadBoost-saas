@@ -33,7 +33,7 @@ export function useCancelSubscription() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["usage"] });
       queryClient.invalidateQueries({ queryKey: ["organization"] });
-      toast.success("Subscription canceled.");
+      toast.success("Cancellation recorded.");
     },
     onError: (error) => toast.error(normalizeApiError(error).message),
   });
