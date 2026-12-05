@@ -32,9 +32,9 @@ export default function ForgotPasswordPage() {
           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-400">
             <CheckCircle2 className="h-6 w-6" />
           </div>
-          <p className="font-display text-lg font-semibold">Check your inbox</p>
+          <p className="font-display text-lg font-semibold">No email was sent</p>
           <p className="max-w-xs text-sm text-muted-foreground">
-            If an account exists for {getValues("email")}, we&apos;ve sent instructions to reset the password.
+            Self-service password reset isn&apos;t available yet, so nothing was sent to {getValues("email")}. Ask the operator of this deployment to reset your password.
           </p>
           <Link href="/login" className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary-400 hover:underline">
             <ArrowLeft className="h-3.5 w-3.5" /> Back to sign in
@@ -48,7 +48,7 @@ export default function ForgotPasswordPage() {
     <Card className="animate-fade-up">
       <CardHeader>
         <CardTitle className="font-display text-2xl">Reset your password</CardTitle>
-        <CardDescription>We&apos;ll email you a link to get back into your account.</CardDescription>
+        <CardDescription>Self-service password reset isn&apos;t available yet; this form does not send an email.</CardDescription>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit(() => setSent(true))} className="space-y-4">
@@ -61,7 +61,7 @@ export default function ForgotPasswordPage() {
             {errors.email && <p className="text-xs text-rose-400">{errors.email.message}</p>}
           </div>
           <Button type="submit" size="lg" className="w-full">
-            Send reset link
+            Request reset
           </Button>
         </form>
         <Link href="/login" className="mt-6 flex items-center justify-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground">

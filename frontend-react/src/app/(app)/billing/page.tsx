@@ -104,7 +104,7 @@ export default function BillingPage() {
       <Card className="border-rose-500/20">
         <CardHeader>
           <CardTitle>Cancel subscription</CardTitle>
-          <CardDescription>This downgrades your organization once the action is confirmed.</CardDescription>
+          <CardDescription>Cancelling immediately moves your organization to the free plan&apos;s limits. Cancelling at period end only records the request. No payment provider is involved.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center justify-between gap-4 pt-0">
           <div className="flex items-center gap-3">

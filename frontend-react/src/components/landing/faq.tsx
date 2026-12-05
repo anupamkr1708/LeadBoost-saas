@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 const FAQS = [
   {
     q: "How does natural-language discovery work?",
-    a: "Describe the kind of business you're looking for — like \"top shoe stores in Mumbai\" — and LeadBoost searches, resolves each result to a verified website, and runs it through the enrichment pipeline automatically.",
+    a: "Describe the kind of business you're looking for — like \"top shoe stores in Mumbai\" — and LeadBoost searches, checks that each result's website is reachable, and runs it through the enrichment pipeline automatically.",
   },
   {
     q: "What happens if a business doesn't have a reachable website?",
@@ -24,7 +24,7 @@ const FAQS = [
   },
   {
     q: "Can I cancel or change plans anytime?",
-    a: "Yes — you can upgrade, downgrade, or cancel your subscription at any time from the billing page, with the option to cancel immediately or at the end of your cycle.",
+    a: "Online payments aren't live yet. The billing page can't purchase or change a plan, and cancelling immediately moves you to the free plan's limits, while cancelling at period end only records the request.",
   },
 ];
 

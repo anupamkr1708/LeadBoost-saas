@@ -23,7 +23,7 @@ export function DiscoveryDemo() {
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-medium uppercase tracking-widest text-primary-400">Lead Discovery</p>
           <h2 className="mt-3 font-display text-3xl font-semibold tracking-tight sm:text-4xl">
-            One search. A list of qualified, verified leads.
+            One search. A list of scored leads with reachable websites.
           </h2>
           <p className="mt-4 text-muted-foreground">
             Type what you&apos;re looking for the way you&apos;d describe it to a colleague — LeadBoost handles resolving

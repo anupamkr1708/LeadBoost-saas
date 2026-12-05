@@ -7,7 +7,7 @@ const FEATURES = [
   {
     icon: Sparkles,
     title: "Natural-language discovery",
-    description: "Describe your ideal customer in plain English — LeadBoost finds real, verified businesses that match.",
+    description: "Describe your ideal customer in plain English — LeadBoost finds businesses that match, each with a reachable website.",
   },
   {
     icon: ShieldCheck,

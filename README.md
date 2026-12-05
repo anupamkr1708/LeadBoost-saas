@@ -204,11 +204,15 @@ LeadBoost's authorization snapshot; the Mailer writes the text that is actually 
 ## Evaluation and testing
 
 **Discovery benchmark.** `backend/discovery_eval/` holds 113 fixed queries. The committed report (generated
-2026-08-04) found 581 businesses; website validation succeeded for 87.4% of them, a candidate website was resolved
-for 88.8%, the duplicate rate was 1.4%, and every query parsed. Read these carefully:
+2026-08-04) found 581 candidates; the automated validator accepted 508 of them (87.4%, duplicates excluded from the numerator
+but not the denominator), a candidate website passed validation for 516 (88.8%, duplicates included), the duplicate
+rate was 1.4%, and every query parsed. Read these carefully:
 
-* "Resolved" means a candidate website was found and passed validation. It is **not** a human-verified
-  correctness rate; the manual-review sheet in `outputs/` is unlabeled.
+* "Validated" and "resolved" mean the candidate's website was reachable, returned HTML and was not on a domain
+  deny-list. The validator never checks that the site belongs to the business, so this is **not** an accuracy or
+  human-verified correctness rate; the manual-review sheet in `outputs/` is unlabeled. 32 of the 65 rejections were
+  HTTP 403 responses, so some rejections are probably real sites. A way to measure identity accuracy is in
+  [`WEBSITE_IDENTITY_BENCHMARK.md`](backend/docs/WEBSITE_IDENTITY_BENCHMARK.md).
 * In that committed run every candidate was attributed to the Serper fallback.
 * The corpus covers the categories and cities in `queries.py`, not production traffic.
 * Definitions live in `discovery_eval/metrics.py`; the benchmark itself is run manually and never in CI.
@@ -219,7 +223,7 @@ dependency audit and a frontend lint and build. The badge above shows the curren
 published.
 
 **Cross-service lifecycle test.** It runs the real LeadBoost application and client against a Mailer checked out
-at a pinned commit and run as its own process, using a disposable PostgreSQL database, a STARTTLS SMTP sink, a
+at a pinned commit (`ec8dd1a`; a green run covers that pair only) and run as its own process, using a disposable PostgreSQL database, a STARTTLS SMTP sink, a
 throw-away Dovecot IMAP server and the Mailer's deterministic fake LLM. It covers sender verification, mailbox
 sync, dispatch, generation, SMTP, an IMAP reply, correlation and the read-only conversation view.
 
@@ -300,6 +304,8 @@ and the database name matches. Never point it at a real database. The exact CI s
 
 ## Known limitations
 
+The full, code-traced list is in [`backend/docs/KNOWN_LIMITATIONS.md`](backend/docs/KNOWN_LIMITATIONS.md).
+
 * **Discovery quality is measured as automated success**, not human-labeled accuracy (see above).
 * **Execution model.** The job loop runs inside the single API process, and discovery runs inside the request. The
   Mailer worker is a single instance. Neither scales out yet.
@@ -312,7 +318,10 @@ and the database name matches. Never point it at a real database. The exact CI s
   view; the Mailer does not auto-follow-up or auto-reply to LeadBoost-authorized contacts, so a further email needs
   a new authorized action.
 * **Enrichment.** The external-API enrichment tier is a placeholder.
-* **Billing.** No payment provider is wired up; the upgrade endpoint intentionally does not change a plan.
+* **Billing.** No payment provider is wired up; the upgrade endpoint intentionally does not change a plan. Cancelling
+  immediately drops an organization to free-plan limits; cancelling at period end only records a flag that nothing
+  acts on.
+* **Password reset.** There is no reset endpoint; the reset page sends nothing.
 * **Database.** PostgreSQL is required in production; SQLite is for development. Migrations are Alembic revisions,
   applied as a deliberate release step.
 * **Health checks.** `/health` also checks a legacy Redis target and returns 503 without one; use `/live` for
