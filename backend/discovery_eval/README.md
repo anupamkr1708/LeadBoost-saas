@@ -161,3 +161,9 @@ access.
   of five already-computed rates (validation success, resolution
   success, avg confidence, avg identity stability, parse success). It
   is not a number Discovery computes internally.
+
+## Website identity benchmark (human-labelled)
+
+`outputs/` reports how often the validator accepted a candidate (reachability, not identity). To measure
+identity accuracy, see [`docs/WEBSITE_IDENTITY_BENCHMARK.md`](../docs/WEBSITE_IDENTITY_BENCHMARK.md) and run
+`python -m discovery_eval.benchmark sample|score` from `backend/`. Stdlib only.
