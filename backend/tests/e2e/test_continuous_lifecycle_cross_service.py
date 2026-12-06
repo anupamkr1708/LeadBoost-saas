@@ -425,6 +425,19 @@ def test_continuous_leadboost_mailer_smtp_imap_leadboost_lifecycle(
     inbound_row = drv.sql("SELECT id, reply_reference FROM messages WHERE direction = 'inbound'")
     assert [r["reply_reference"] for r in inbound_row] == [inbound_ref] and inbound_ref != str(inbound_row[0]["id"])
 
+    def review_unclassified_reply():
+        # This fixture deliberately polls with no classifier credentials. An operator
+        # reads and acknowledges the inbound before the approved reply may go out.
+        url = f"{mailer_server.base_url}/contacts/{contact_id}"
+        thread = httpx.get(f"{url}/thread", headers=mailer_headers)
+        assert thread.status_code == 200, thread.text
+        assert thread.json()["contact"]["status"] == "needs_review"
+        reviewed = httpx.post(f"{url}/resume", params={"review_only": "true"}, headers=mailer_headers)
+        assert reviewed.status_code == 200, reviewed.text
+        assert reviewed.json()["status"] == "active"
+
+    review_unclassified_reply()
+
     # ---- 10. nothing internal or secret reaches the browser.
     for forbidden in (
         infra["smtp_password"],
@@ -716,6 +729,7 @@ def test_continuous_leadboost_mailer_smtp_imap_leadboost_lifecycle(
         msgs = _state(client, t, reply_id).json()["mailer"]["messages"]
         (ref,) = [m["message_reference"] for m in msgs if m["direction"] == "inbound" and tag in m["body"]]
         assert re.fullmatch(r"[0-9a-f]{32}", ref)
+        review_unclassified_reply()
         return mid, ref
 
     def _reply_to(ref):
