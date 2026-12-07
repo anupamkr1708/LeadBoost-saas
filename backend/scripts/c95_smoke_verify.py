@@ -200,13 +200,34 @@ def evaluate_cancelled(r: Report, bundle: dict, sent_bundle: dict | None) -> Non
     r.add(
         "cancelled draft read: state is cancelled", d.get("state") == "cancelled", f"state={d.get('state')}"
     )
-    digest = d.get("content_sha256")
+    # SaaS returns a state-only view after cancellation. Mailer retains the
+    # generated draft when cancellation occurred after generation.
+    md = bundle.get("mailer_draft")
+    evidence = md if md is not None and md.get("body") is not None else d
+    digest = evidence.get("content_sha256")
+    valid_digest = (
+        isinstance(evidence.get("body"), str)
+        and content_digest(evidence.get("subject"), evidence["body"]) == digest
+    )
     r.add(
         "cancelled draft: its content is still readable and its digest recomputes",
-        bool(digest) and d.get("body") is not None and content_digest(d.get("subject"), d["body"]) == digest,
+        valid_digest,
         f"digest={short(digest)}",
     )
-    msgs = (ms.get("mailer") or {}).get("messages", [])
+    conversation = bundle.get("mailer_conversation")
+    if conversation is None and ms.get("availability") == "available":
+        conversation = ms.get("mailer")
+    conversation = conversation or {}
+    msgs = conversation.get("messages") or []
+    complete = (
+        isinstance(conversation.get("messages"), list)
+        and conversation.get("has_more") is False
+        and all(m.get("direction") in ("inbound", "outbound") for m in msgs)
+        and all(
+            m.get("body_truncated") is False and isinstance(m.get("body"), str)
+            for m in outbound(msgs) if m.get("delivery_state") == "sent"
+        )
+    )
     sent_with_digest = [
         m
         for m in outbound(msgs)
@@ -216,15 +237,14 @@ def evaluate_cancelled(r: Report, bundle: dict, sent_bundle: dict | None) -> Non
     ]
     r.add(
         "conversation: NO `sent` outbound message carries the cancelled draft's digest",
-        not sent_with_digest and bool(digest),
-        f"sent twins={len(sent_with_digest)}",
+        complete and valid_digest and not sent_with_digest,
+        f"sent twins={len(sent_with_digest)}; complete={complete}; digest verified={valid_digest}",
     )
     if sent_bundle is not None:
         r.add(
             "the cancelled draft differs from the sent one (two different drafts were exercised)",
-            digest != sent_bundle["action"].get("approved_content_sha256"),
+            valid_digest and digest != sent_bundle["action"].get("approved_content_sha256"),
         )
-    md = bundle.get("mailer_draft")
     if md is not None:
         r.add(
             "MAILER draft endpoint: state cancelled",
