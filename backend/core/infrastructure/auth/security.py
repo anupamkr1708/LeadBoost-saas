@@ -90,13 +90,25 @@ def create_refresh_token(data: dict):
     return encoded_jwt
 
 
+def _user_id_from_subject(subject: object) -> int:
+    """Translate the JWT string subject to the users.id PostgreSQL INTEGER key."""
+    if not isinstance(subject, str) or not (1 <= len(subject) <= 10):
+        raise jwt.InvalidTokenError("Invalid user subject")
+    if not subject.isascii() or not subject.isdecimal():
+        raise jwt.InvalidTokenError("Invalid user subject")
+    user_id = int(subject)
+    if not 1 <= user_id <= 2_147_483_647:
+        raise jwt.InvalidTokenError("Invalid user subject")
+    return user_id
+
+
 def verify_token(token: str) -> dict:
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user_id: int = payload.get("sub")
+        user_id = _user_id_from_subject(payload.get("sub"))
         token_type: str = payload.get("type")
 
-        if user_id is None or token_type != "access":
+        if token_type != "access":
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid token",
@@ -135,10 +147,10 @@ def verify_refresh_token(token: str) -> dict:
     """
     try:
         payload = jwt.decode(token, SECRET_KEY, algorithms=[ALGORITHM])
-        user_id: int = payload.get("sub")
+        user_id = _user_id_from_subject(payload.get("sub"))
         token_type: str = payload.get("type")
 
-        if user_id is None or token_type != "refresh":
+        if token_type != "refresh":
             raise HTTPException(
                 status_code=status.HTTP_401_UNAUTHORIZED,
                 detail="Invalid refresh token",

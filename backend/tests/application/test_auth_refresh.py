@@ -24,9 +24,16 @@ not a change to an existing suite.
 """
 
 import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
 import main
+from core.infrastructure.auth.security import (
+    create_access_token,
+    create_refresh_token,
+    verify_refresh_token,
+    verify_token,
+)
 
 
 @pytest.fixture()
@@ -77,3 +84,24 @@ def test_refresh_rejects_an_access_token_used_as_a_refresh_token(client):
 def test_refresh_rejects_garbage_token(client):
     r = client.post("/api/v2/refresh", params={"refresh_token": "not.a.real.jwt"})
     assert r.status_code == 401
+
+
+@pytest.mark.parametrize(
+    ("mint", "verify"),
+    [(create_access_token, verify_token), (create_refresh_token, verify_refresh_token)],
+)
+def test_user_subject_is_an_integer_at_the_database_boundary(mint, verify):
+    user_id = verify(mint({"sub": "42"}))["user_id"]
+    assert type(user_id) is int
+    assert user_id == 42
+
+
+@pytest.mark.parametrize(
+    ("mint", "verify"),
+    [(create_access_token, verify_token), (create_refresh_token, verify_refresh_token)],
+)
+@pytest.mark.parametrize("claims", [{}, {"sub": "invalid"}, {"sub": "0"}, {"sub": "2147483648"}])
+def test_unusable_user_subject_is_unauthorized(mint, verify, claims):
+    with pytest.raises(HTTPException) as exc:
+        verify(mint(claims))
+    assert exc.value.status_code == 401
