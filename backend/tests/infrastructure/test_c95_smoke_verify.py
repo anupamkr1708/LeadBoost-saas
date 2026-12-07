@@ -284,3 +284,26 @@ def test_the_module_only_ever_issues_get_requests_and_the_login_post():
     ].replace("approved", "")
     for forbidden in ("/release", "/cancel", "/dispatch", 'reply-draft", method', ".post("):
         assert forbidden not in src.split("class Client")[1].split("def render")[0], forbidden
+
+
+@pytest.mark.parametrize(
+    "fault", [None, "sent twin", "missing draft", "partial window", "truncated body", "missing conversation"]
+)
+def test_cancelled_state_only_saas_view(fault):
+    c = cancelled_bundle()
+    c["mailer_draft"] = c["draft"]
+    c["draft"] = {"state": "cancelled"}
+    conversation = c["mailer_state"]["mailer"]
+    c["mailer_conversation"] = conversation
+    c["mailer_state"] = {"availability": "unavailable"}
+    if fault == "sent twin":
+        conversation["messages"][1]["delivery_state"] = "sent"
+    elif fault == "missing draft":
+        c["mailer_draft"] = None
+    elif fault == "partial window":
+        conversation["has_more"] = True
+    elif fault == "truncated body":
+        conversation["messages"][0]["body_truncated"] = True
+    elif fault == "missing conversation":
+        c["mailer_conversation"] = None
+    assert run(sent_bundle(), c).ok == (fault is None)
